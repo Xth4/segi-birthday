@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="Live Website for Segii" data-id="th-modified">
+  <meta name="author" content="ryo-builds">
+  <title data-id="th-modified">Birthday Gift made by Ragim</title>
+  <link rel="stylesheet" href="styles.css">
+<meta property="og:title" content="Birthday Gift better than previous one." data-id="th-modified"><meta property="og:description" content="" data-id="th-modified"><meta property="og:image:width" content="1501" data-id="th-modified"><meta property="og:image:height" content="1501" data-id="th-modified"><meta property="og:image:type" content="image/png" data-id="th-modified"><meta property="og:url" content="https://segii-birthdayy.tiiny.site/" data-id="th-modified"><meta property="og:type" content="website" data-id="th-modified"></head>
+<body>
+  <main class="stage" id="stage">
+    <canvas       id="ascii-canvas"
+      role="img"
+      aria-label="Interactive 3D ASCII art bouquet of blooming lilies. Drag to orbit in 3D, scroll to zoom, press Space to pause or play, and R to replay bloom."
+      tabindex="0"
+    ></canvas>
+
+    <div class="fallback-message" id="fallback-message" hidden>
+      <!-- <p>WebGL2 is required to render the 3D ASCII lily bouquet.</p> -->
+    </div>
+
+    <div class="birthday-intro" id="birthday-intro" aria-live="polite">
+      <div class="birthday-wrap">
+        <h1 class="birthday-text" id="birthday-text" aria-label="Happy Birthday Segii">Happy Birthday Segii</h1>
+        <p class="birthday-sub">Made something even better than last time, just for you. Hope you like this one even more!  </p>
+        <button type="button" class="gift-btn" id="gift-btn">Tap to Reveal</button>
+      </div>
+    </div>
+
+    <a class="album-btn" id="album-btn" href="flower.html" tabindex="-1">Click Here&rarr;</a>
+
+    <header class="corner-note">
+      <span class="hint-text">drag orbit · scroll zoom · h hide ui</span>
+    </header>
+
+    <nav class="hud-bar" aria-label="Bouquet controls">
+      <div class="hud-group">
+        <button type="button" class="hud-btn" id="btn-replay" title="Replay growth and bloom (R)">replay</button>
+        <button type="button" class="hud-btn" id="btn-pause" title="Pause or resume animation (Space)">pause</button>
+      </div>
+
+      <span class="hud-sep" aria-hidden="true">|</span>
+
+      <label class="hud-scrubber" for="bloom-range">
+        <span class="hud-label">bloom</span>
+        <input           type="range"
+          id="bloom-range"
+          min="0"
+          max="1000"
+          value="0"
+          aria-label="Bloom progression"
+        >
+        <span class="hud-readout" id="bloom-readout">0%</span>
+      </label>
+
+      <span class="hud-sep" aria-hidden="true">|</span>
+
+      <div class="hud-group">
+        <button type="button" class="hud-btn" id="btn-palette" title="Cycle cultivar palette (1–4)">
+          <span class="hud-label">cultivar:</span> <span id="palette-value">heirloom</span>
+        </button>
+        <button type="button" class="hud-btn" id="btn-density" title="Cycle ASCII character density (G)">
+          <span class="hud-label">grid:</span> <span id="density-value">fine</span>
+        </button>
+        <button type="button" class="hud-btn" id="btn-mode" title="Switch render mode (V)">
+          <span class="hud-label">view:</span> <span id="mode-value">ascii</span>
+        </button>
+      </div>
+    </nav>
+  </main>
+
+  <audio id="bg-music" src="We_Dont_Talk_Anymore__Instrumental_.mp3" loop preload="auto"></audio>
+
+  <script>
+    (function () {
+      var a = document.getElementById('bg-music');
+      if (!a) return;
+      var save = function () {
+        try { sessionStorage.setItem('bgMusicTime', String(a.currentTime)); } catch (e) {}
+      };
+      a.addEventListener('timeupdate', save);
+      window.addEventListener('pagehide', save);
+    })();
+  </script>
+
+  <script defer src="botany.js"></script>
+  <script defer src="shaders.js"></script>
+  <script defer src="engine.js"></script>
+</body>
+</html>

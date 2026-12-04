@@ -1,0 +1,710 @@
+<!doctype html>
+<html lang="en">
+  <head>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.185.0/build/three.module.js",
+    "three/": "https://esm.sh/three@^0.185.1/",
+    "three/addons/": "https://unpkg.com/three@0.185.0/examples/jsm/"
+  }
+}
+</script>
+
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <title>Pen</title>
+    <style>
+
+      body { overflow: hidden; margin: 0; background: #000; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+      canvas { touch-action: none; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
+
+      /* Hover card (mouse only) */
+      .popup { position: fixed; top: 0; left: 0; width: 240px; background: rgba(10,12,30,0.85); border: 1px solid rgba(255,255,255,0.25); border-radius: 12px; overflow: hidden; color: #fff; box-shadow: 0 10px 40px rgba(1,238,255,0.35); backdrop-filter: blur(8px); pointer-events: none; opacity: 0; transform: translate(-9999px,-9999px); transition: opacity .2s ease; z-index: 10; }
+      .popup.visible { opacity: 1; }
+      .popup img { display: block; width: 100%; height: 150px; object-fit: cover; }
+      .popup-text { padding: 10px 14px 14px; }
+      .popup-text h3 { font-size: 15px; margin: 0 0 4px; }
+      .popup-text p { font-size: 12px; line-height: 1.4; opacity: .75; margin: 0; }
+      @media (hover: none) { .popup { display: none; } }
+
+      /* Full image viewer */
+      .lightbox { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0,0,10,0.8); backdrop-filter: blur(6px); opacity: 0; pointer-events: none; transition: opacity .25s ease; z-index: 20; }
+      .lightbox.open { opacity: 1; pointer-events: auto; }
+      .lightbox-card { position: relative; margin: 0; width: min(92vw, 720px); max-height: 90vh; display: flex; flex-direction: column; background: rgba(10,12,30,0.95); border: 1px solid rgba(255,255,255,0.25); border-radius: 14px; overflow: hidden; color: #fff; transform: scale(.92); transition: transform .25s ease; }
+      .lightbox.open .lightbox-card { transform: scale(1); }
+      .lightbox-card img { display: block; width: 100%; min-height: 0; max-height: 68vh; object-fit: contain; background: #000; }
+      .lightbox-card figcaption { padding: 12px 16px 16px; }
+      .lightbox-card h3 { font-size: 17px; margin: 0 0 4px; }
+      .lightbox-card p { font-size: 13px; line-height: 1.4; opacity: .75; margin: 0; }
+      .lightbox-close { position: absolute; top: 8px; right: 8px; width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgba(0,0,0,0.55); color: #fff; font-size: 28px; line-height: 1; cursor: pointer; z-index: 2; }
+
+      .hint { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); max-width: 90vw; padding: 8px 14px; border-radius: 999px; background: rgba(255,255,255,0.12); color: #fff; font-size: 12px; text-align: center; pointer-events: none; transition: opacity .8s ease; z-index: 5; }
+      .hint.hidden { opacity: 0; }
+
+      .opt-btn { position: fixed; top: calc(12px + env(safe-area-inset-top, 0px)); right: 12px; width: 44px; height: 44px; border: 1px solid rgba(255,255,255,0.25); border-radius: 50%; background: rgba(10,12,30,0.7); color: #fff; font-size: 22px; line-height: 1; cursor: pointer; backdrop-filter: blur(8px); z-index: 15; }
+      .opt-panel { position: fixed; top: calc(64px + env(safe-area-inset-top, 0px)); right: 12px; width: min(280px, calc(100vw - 24px)); max-height: calc(100vh - 90px); overflow-y: auto; padding: 14px 16px; border: 1px solid rgba(255,255,255,0.25); border-radius: 14px; background: rgba(10,12,30,0.88); backdrop-filter: blur(10px); color: #fff; font-size: 13px; z-index: 15; opacity: 0; pointer-events: none; transform: translateY(-6px); transition: opacity .2s ease, transform .2s ease; }
+      .opt-panel.open { opacity: 1; pointer-events: auto; transform: none; }
+      .opt-panel h4 { margin: 0 0 10px; font-size: 14px; }
+      .opt-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 12px; }
+      .opt-row.col { flex-direction: column; align-items: stretch; gap: 6px; }
+      .opt-row input[type=range] { width: 100%; accent-color: #01eeff; }
+      .opt-row input[type=checkbox] { width: 20px; height: 20px; accent-color: #01eeff; }
+      .opt-row input[type=color] { width: 44px; height: 28px; border: 0; padding: 0; background: none; }
+      .opt-val { opacity: .6; font-variant-numeric: tabular-nums; }
+    </style>
+  </head>
+  <body>
+    <div class="popup" id="popup">
+      <img id="popup-img" src="" alt="">
+      <div class="popup-text"><h3 id="popup-title"></h3><p id="popup-desc"></p></div>
+    </div>
+    <div class="lightbox" id="lightbox" aria-hidden="true">
+      <figure class="lightbox-card">
+        <button class="lightbox-close" id="lightbox-close" aria-label="Close">&times;</button>
+        <img id="lightbox-img" src="" alt="">
+        <figcaption><h3 id="lightbox-title"></h3><p id="lightbox-desc"></p></figcaption>
+      </figure>
+    </div>
+    <button class="opt-btn" id="opt-btn" aria-label="Options">&#9881;</button>
+    <div class="opt-panel" id="opt-panel">
+      <h4>Options</h4>
+      <div class="opt-row col"><span>Image size <span class="opt-val" id="opt-size-val"></span></span><input type="range" id="opt-size" min="0.2" max="1.4" step="0.05"></div>
+      <div class="opt-row col"><span>Rotation speed <span class="opt-val" id="opt-speed-val"></span></span><input type="range" id="opt-speed" min="0" max="3" step="0.1"></div>
+      <label class="opt-row"><span>Auto-rotate</span><input type="checkbox" id="opt-rotate" checked></label>
+      <label class="opt-row"><span>Show images</span><input type="checkbox" id="opt-images" checked></label>
+      <label class="opt-row"><span>Glow behind images</span><input type="checkbox" id="opt-glow" checked></label>
+      <label class="opt-row"><span>Floating motion</span><input type="checkbox" id="opt-float" checked></label>
+      <label class="opt-row"><span>Hover card</span><input type="checkbox" id="opt-hover" checked></label>
+    </div>
+    <div class="hint" id="hint">Drag to rotate · Pinch to zoom · Tap an image to open</div>
+    
+    <script>
+      const noise3d = `
+      //	Simplex 3D Noise 
+//	by Ian McEwan, Stefan Gustavson (https://github.com/stegu/webgl-noise)
+//
+vec4 permute(vec4 x){return mod(((x*34.0)+1.0)*x, 289.0);}
+vec4 taylorInvSqrt(vec4 r){return 1.79284291400159 - 0.85373472095314 * r;}
+
+float snoise(vec3 v){ 
+  const vec2  C = vec2(1.0/6.0, 1.0/3.0) ;
+  const vec4  D = vec4(0.0, 0.5, 1.0, 2.0);
+
+// First corner
+  vec3 i  = floor(v + dot(v, C.yyy) );
+  vec3 x0 =   v - i + dot(i, C.xxx) ;
+
+// Other corners
+  vec3 g = step(x0.yzx, x0.xyz);
+  vec3 l = 1.0 - g;
+  vec3 i1 = min( g.xyz, l.zxy );
+  vec3 i2 = max( g.xyz, l.zxy );
+
+  //  x0 = x0 - 0. + 0.0 * C 
+  vec3 x1 = x0 - i1 + 1.0 * C.xxx;
+  vec3 x2 = x0 - i2 + 2.0 * C.xxx;
+  vec3 x3 = x0 - 1. + 3.0 * C.xxx;
+
+// Permutations
+  i = mod(i, 289.0 ); 
+  vec4 p = permute( permute( permute( 
+             i.z + vec4(0.0, i1.z, i2.z, 1.0 ))
+           + i.y + vec4(0.0, i1.y, i2.y, 1.0 )) 
+           + i.x + vec4(0.0, i1.x, i2.x, 1.0 ));
+
+// Gradients
+// ( N*N points uniformly over a square, mapped onto an octahedron.)
+  float n_ = 1.0/7.0; // N=7
+  vec3  ns = n_ * D.wyz - D.xzx;
+
+  vec4 j = p - 49.0 * floor(p * ns.z *ns.z);  //  mod(p,N*N)
+
+  vec4 x_ = floor(j * ns.z);
+  vec4 y_ = floor(j - 7.0 * x_ );    // mod(j,N)
+
+  vec4 x = x_ *ns.x + ns.yyyy;
+  vec4 y = y_ *ns.x + ns.yyyy;
+  vec4 h = 1.0 - abs(x) - abs(y);
+
+  vec4 b0 = vec4( x.xy, y.xy );
+  vec4 b1 = vec4( x.zw, y.zw );
+
+  vec4 s0 = floor(b0)*2.0 + 1.0;
+  vec4 s1 = floor(b1)*2.0 + 1.0;
+  vec4 sh = -step(h, vec4(0.0));
+
+  vec4 a0 = b0.xzyw + s0.xzyw*sh.xxyy ;
+  vec4 a1 = b1.xzyw + s1.xzyw*sh.zzww ;
+
+  vec3 p0 = vec3(a0.xy,h.x);
+  vec3 p1 = vec3(a0.zw,h.y);
+  vec3 p2 = vec3(a1.xy,h.z);
+  vec3 p3 = vec3(a1.zw,h.w);
+
+//Normalise gradients
+  vec4 norm = taylorInvSqrt(vec4(dot(p0,p0), dot(p1,p1), dot(p2, p2), dot(p3,p3)));
+  p0 *= norm.x;
+  p1 *= norm.y;
+  p2 *= norm.z;
+  p3 *= norm.w;
+
+// Mix final noise value
+  vec4 m = max(0.6 - vec4(dot(x0,x0), dot(x1,x1), dot(x2,x2), dot(x3,x3)), 0.0);
+  m = m * m;
+  return 42.0 * dot( m*m, vec4( dot(p0,x0), dot(p1,x1), 
+                                dot(p2,x2), dot(p3,x3) ) );
+}
+`;
+    </script>
+    <script type="module">
+      import * as THREE from "three";
+      import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
+      import { MeshSurfaceSampler } from "three/addons/math/MeshSurfaceSampler.js";
+
+      import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+
+      console.clear();
+
+      // ---- performance profile (phones get lighter particle counts / resolution) ----
+      const IS_MOBILE = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
+        (navigator.maxTouchPoints > 1 && matchMedia("(pointer: coarse)").matches);
+      const PIXEL_CAP = IS_MOBILE ? 1.5 : 2;
+      const FLOWER_POINTS = IS_MOBILE ? 24000 : 50000;
+      const FIELD_POINTS = IS_MOBILE ? 10000 : 25000;
+
+      console.log(THREE.MathUtils.DEG2RAD)
+
+      const gu = {
+        time: {value: 0},
+        timeDelta: {value: 0}
+      }
+      
+      const baseColor = new THREE.Color("#01eeff");
+
+      class PointFlower extends THREE.Points{
+        constructor(amount = 50000){
+
+          const petalAmount = 51;
+          const basePetal = mergeGeometries([
+            new THREE.RingGeometry(1, 0.75, 64, 4),
+            new THREE.RingGeometry(0.5, 0.3, 64, 4),
+            new THREE.PlaneGeometry(0.2, 2, 1, 20)
+          ]).translate(0, 1, 0).scale(0.5, 1, 1);
+          const petalGeometry = (w, h, flatRatio) => {
+            const g = basePetal.clone();
+            const pos = g.attributes.position;
+            for(let i = 0; i < pos.count; i++){
+      			  const xVal = pos.getX(i);
+      			  const zVal = (1. - Math.sqrt(1. - (THREE.MathUtils.clamp(xVal / 0.5, -1, 1) ** 2))) * 0.25;
+              const yVal = pos.getY(i);
+              const curve = Math.pow(THREE.MathUtils.smoothstep(yVal, 0, 2), 3);
+      			  const z = zVal + curve * flatRatio;
+              pos.setZ(i, z);
+            }
+            return g.scale(w, h, 1);
+          };
+
+          const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+          const baseGeometry = mergeGeometries(
+            Array.from({length: petalAmount}, (_, petalIdx) => {
+              const ratio = petalIdx / (petalAmount);
+              const inclination = (0.1 + 0.5 * THREE.MathUtils.smootherstep(ratio, 0, 1)) * Math.PI;
+              const w = ratio * 0.25 + 0.75;
+              const h = ratio * 0.25 + 0.75;
+              const flattening = 0.1 + 0.9 * ratio;
+              return petalGeometry(w, h, flattening).rotateX(-inclination).rotateY(goldenAngle * petalIdx);
+            })
+          );
+
+          const mss = new MeshSurfaceSampler(new THREE.Mesh(baseGeometry)).build();
+
+          const g = new THREE.BufferGeometry().setFromPoints(
+            Array.from({length: amount}, () => {
+              const v = new THREE.Vector3();
+              mss.sample(v);
+              return v;
+            })
+          ).setAttribute("phase", new THREE.Float32BufferAttribute(
+            Array.from({length: amount}, () => {return [Math.random(), Math.random()]}).flat(),
+            2
+          ));
+
+          const m = new THREE.PointsMaterial({
+            color: "#02060a",
+            map: (() => {
+              const c = document.createElement("canvas");
+              c.width = c.height = 256;
+              const half = c.width * 0.5;
+              const ctx = c.getContext("2d");
+              const grd = ctx.createRadialGradient(half, half, half * 0.5, half, half, half);
+              grd.addColorStop(0, "rgba(255, 255, 255, 0.75");
+              grd.addColorStop(1, "rgba(255, 255, 255, 0");
+              ctx.fillStyle = grd;
+              ctx.fillRect(0, 0, c.width, c.height);
+
+              const tex = new THREE.CanvasTexture(c);
+              tex.colorSpace = "srgb";
+              tex.anisotropy = IS_MOBILE ? 2 : 8;
+              return tex;
+            })(),
+            size: 0.15,
+            transparent: true,
+            depthWrite: false,
+            blending: THREE.NormalBlending,
+            onBeforeCompile: shader => {
+              shader.uniforms.time = gu.time;
+              shader.vertexShader = `
+                uniform float time;
+                attribute vec2 phase;
+                ${shader.vertexShader}
+              `.replace(
+                `#include <begin_vertex>`,
+                `#include <begin_vertex>
+                
+                  float shift = fract(time * 0.1 + phase.y);
+                  float shiftSize = sin((1. - (shift - 0.5) * 2.) * PI);
+                  transformed.y += shift * 0.75;
+                `
+              ).replace(
+                `gl_PointSize = size;`,
+                `
+                float sizePhase = sin((time * 0.25 + phase.x) * PI2) * 1. + 0.;
+                gl_PointSize = size * sizePhase * shiftSize;`
+              );
+            }
+          });
+
+          m.visible = false; // dark flower particles removed
+          super(g, m);
+          
+          this.add(
+            new THREE.Mesh(
+              baseGeometry, 
+              new THREE.MeshBasicMaterial({
+                wireframe:true, 
+                color: "#7FDBFF",
+                transparent: true,
+                opacity: 0.22,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false
+              })
+            )
+          );
+          this.children[0].position.y = 0.01;
+        }
+      }
+      
+      class PointField extends THREE.Points{
+        constructor(amount = 25000){
+          
+          const g = new THREE.BufferGeometry().setFromPoints(
+            Array.from({length: amount}, () => {
+              const r = (1. - Math.sqrt(1. - (Math.random() ** 0.75))) * 10;
+              const a = Math.random() * Math.PI * 2;
+              return new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r);
+            })
+          ).setAttribute("phaseBlink", new THREE.Float32BufferAttribute(
+            Array.from({length: amount}, () => {return Math.random()}),
+            1
+          ));
+          
+
+          const m = new THREE.PointsMaterial({
+            color: baseColor.clone().multiplyScalar(0.1),
+            size: 0.25,
+            blending: THREE.AdditiveBlending,
+            transparent: true,
+            depthWrite: false,
+            map: (() => {
+              const c = document.createElement("canvas");
+              c.width = c.height = 256;
+              const half = c.width * 0.5;
+              const ctx = c.getContext("2d");
+              const grd = ctx.createRadialGradient(half, half, half * 0.01, half, half, half);
+              grd.addColorStop(0, "rgba(255, 255, 255, 1");
+              grd.addColorStop(1, "rgba(255, 255, 255, 0");
+              ctx.fillStyle = grd;
+              ctx.fillRect(0, 0, c.width, c.height);
+
+              const tex = new THREE.CanvasTexture(c);
+              tex.colorSpace = "srgb";
+              tex.anisotropy = IS_MOBILE ? 2 : 8;
+              return tex;
+            })(),
+            onBeforeCompile: shader => {
+              shader.uniforms.time = gu.time;
+              shader.vertexShader = `
+                uniform float time;
+                attribute float phaseBlink;
+
+                ${noise3d}
+                
+                ${shader.vertexShader}
+              `.replace(
+                `#include <color_vertex>`,
+                `
+                float noiseVal = snoise(vec3(position.xz * 0.25, time * 0.1));
+                #include <color_vertex>`
+              ).replace(
+                `#include <begin_vertex>`,
+                `#include <begin_vertex>
+                  float calmVal = smoothstep(0., 2.5, length(position.xz));
+                  transformed.y = noiseVal * 0.5 * calmVal;
+                `
+              ).replace(
+                `gl_PointSize = size;`,
+                `
+                float sizePhase = sin((time * 0.25 + phaseBlink) * PI2) * 0.5 + 0.5;
+                gl_PointSize = size * sizePhase;`
+              );
+            }
+          });
+
+          super(g, m);
+        }
+      }
+
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 1, 100);
+      camera.position.set(0, 0.3, 1).setLength(innerWidth < innerHeight ? 11 : 6);
+      const renderer = new THREE.WebGLRenderer({
+        antialias: !IS_MOBILE && devicePixelRatio < 2,   // hi-dpi screens don't need MSAA
+        powerPreference: "high-performance"
+      });
+      let pixelRatio = Math.min(devicePixelRatio || 1, PIXEL_CAP);
+      renderer.setPixelRatio(pixelRatio);
+      renderer.setSize(innerWidth, innerHeight);
+      document.body.appendChild(renderer.domElement);
+
+      addEventListener("resize", () => {
+        camera.aspect = innerWidth / innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(innerWidth, innerHeight);
+      });
+
+      const camShift = new THREE.Vector3(0, 0.5, 0);
+      const controls = new OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.minPolarAngle = Math.PI * 0.1;
+      controls.maxPolarAngle = Math.PI * 0.45;
+      controls.target.add(camShift);
+      controls.object.position.add(camShift);
+      const isTouch = matchMedia("(pointer: coarse)").matches;
+      controls.autoRotate = true;
+      controls.autoRotateSpeed = 0.6;
+      controls.minDistance = 2;
+      controls.maxDistance = 14;
+      controls.rotateSpeed = isTouch ? 0.7 : 1;
+      controls.dampingFactor = 0.08;
+      
+      const pointField = new PointField(FIELD_POINTS);
+      scene.add(pointField);
+      const pointFlower = new PointFlower(FLOWER_POINTS);
+      scene.add(pointFlower);
+      
+
+      /* ============================================================
+         YOUR IMAGES -- edit this list
+         src: path or URL   title: popup heading   desc: small text
+         ============================================================ */
+      const galleryImages = [
+        { src: "segi1.jpg" },
+        { src: "segi2.jpg" },
+        { src: "segi3.jpg"},
+        { src: "segi4.jpg" },
+        { src: "segi5.jpg" },
+        { src: "segi6.jpg" },
+        { src: "segi7.jpg"},
+        { src: "segi8.jpg"},
+        { src: "segi9.jpg" },
+        { src: "segi11.jpg"},
+        { src: "segi12.jpg"},
+        { src: "segi13.jpg" },
+      ];
+
+      const glowTexture = (() => {
+        const c = document.createElement("canvas");
+        c.width = c.height = 128;
+        const ctx = c.getContext("2d");
+        const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+        g.addColorStop(0, "rgba(255,255,255,0.9)");
+        g.addColorStop(0.4, "rgba(1,238,255,0.35)");
+        g.addColorStop(1, "rgba(1,238,255,0)");
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 128, 128);
+        return new THREE.CanvasTexture(c);
+      })();
+
+      let baseH = isTouch ? 0.6 : 0.45;       // image height in the scene (change with the Options panel)
+      const HOVER_RATIO = 1.5;                // how much bigger an image gets when hovered
+      const settings = { autoRotate: true, float: true, hoverCard: true };
+      const hotspots = [];
+      const texLoader = new THREE.TextureLoader();
+      texLoader.setCrossOrigin("anonymous");
+
+      galleryImages.forEach((info, k) => {
+        const n = galleryImages.length;
+        const angle = (k / n) * Math.PI * 2 + 0.4;
+        const radius = 2.0 + (k % 3) * 0.6;
+        const baseY = 0.4 + ((k * 0.37) % 1) * 1.6;   // different heights -> real 3D depth
+        const x = Math.cos(angle) * radius;
+        const z = Math.sin(angle) * radius;
+
+        const glow = new THREE.Sprite(new THREE.SpriteMaterial({
+          map: glowTexture, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
+        }));
+        glow.position.set(x, baseY, z);
+        glow.scale.set(baseH * 2.5, baseH * 2.5, 1);
+        scene.add(glow);
+
+        const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+          map: glowTexture, transparent: true, depthWrite: false   // placeholder until loaded
+        }));
+        sprite.renderOrder = 1;
+        sprite.position.set(x, baseY, z);
+        sprite.userData = { ...info, aspect: 1.5, baseY, glow, phase: k * 1.7 };
+        sprite.scale.set(baseH * 1.5, baseH, 1);
+        scene.add(sprite);
+        hotspots.push(sprite);
+
+        texLoader.load(info.src, (tex) => {
+          tex.colorSpace = THREE.SRGBColorSpace;
+          sprite.material.map = tex;
+          sprite.material.needsUpdate = true;
+          sprite.userData.aspect = tex.image.width / tex.image.height;
+        });
+      });
+
+      /* ---------- hover card (mouse) ---------- */
+      const popup = document.getElementById("popup");
+      const popupImg = document.getElementById("popup-img");
+      const popupTitle = document.getElementById("popup-title");
+      const popupDesc = document.getElementById("popup-desc");
+      const hintEl = document.getElementById("hint");
+      const mouse = new THREE.Vector2(2, 2);
+      const mousePx = { x: 0, y: 0 };
+      const raycaster = new THREE.Raycaster();
+      let hovered = null;
+
+      const positionPopup = () => {
+        const w = popup.offsetWidth, h = popup.offsetHeight;
+        let x = mousePx.x + 20, y = mousePx.y + 20;
+        if (x + w > innerWidth - 10) x = mousePx.x - w - 20;
+        if (y + h > innerHeight - 10) y = mousePx.y - h - 20;
+        popup.style.transform = `translate(${x}px, ${y}px)`;
+      };
+      const showPopup = (info) => {
+        popupImg.src = info.src;
+        popupTitle.textContent = info.title;
+        popupDesc.textContent = info.desc || "";
+        renderer.domElement.style.cursor = "pointer";
+        if (!settings.hoverCard) return;
+        popup.classList.add("visible");
+        positionPopup();
+      };
+      const hidePopup = () => {
+        popup.classList.remove("visible");
+        renderer.domElement.style.cursor = "default";
+      };
+
+      addEventListener("pointermove", (e) => {
+        if (e.pointerType !== "mouse") return;
+        mouse.x = (e.clientX / innerWidth) * 2 - 1;
+        mouse.y = -(e.clientY / innerHeight) * 2 + 1;
+        mousePx.x = e.clientX;
+        mousePx.y = e.clientY;
+        positionPopup();
+      });
+
+      /* ---------- lightbox (click / tap) ---------- */
+      const lightbox = document.getElementById("lightbox");
+      const lightboxImg = document.getElementById("lightbox-img");
+      const lightboxTitle = document.getElementById("lightbox-title");
+      const lightboxDesc = document.getElementById("lightbox-desc");
+      let lightboxOpen = false;
+
+      const openLightbox = (info) => {
+        lightboxImg.src = info.src;
+        lightboxImg.alt = info.title;
+        lightboxTitle.textContent = info.title;
+        lightboxDesc.textContent = info.desc || "";
+        lightbox.classList.add("open");
+        lightbox.setAttribute("aria-hidden", "false");
+        lightboxOpen = true;
+        controls.enabled = false;
+        hidePopup();
+      };
+      const closeLightbox = () => {
+        lightbox.classList.remove("open");
+        lightbox.setAttribute("aria-hidden", "true");
+        lightboxOpen = false;
+        controls.enabled = true;
+      };
+      lightbox.addEventListener("click", (e) => {
+        if (e.target === lightbox || e.target.id === "lightbox-close") closeLightbox();
+      });
+      addEventListener("keydown", (e) => { if (e.key === "Escape") closeLightbox(); });
+
+      // exact hit first, then nearest image within a forgiving radius
+      const pickHotspot = (x, y) => {
+        const ndc = new THREE.Vector2((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1);
+        raycaster.setFromCamera(ndc, camera);
+        const exact = raycaster.intersectObjects(hotspots.filter((s) => s.visible))[0];
+        if (exact) return exact.object;
+
+        const radiusPx = isTouch ? 70 : 45;
+        let best = null, bestDist = Infinity;
+        hotspots.forEach((s) => {
+          if (!s.visible) return;
+          const p = s.position.clone().project(camera);
+          if (p.z > 1) return;
+          const sx = (p.x * 0.5 + 0.5) * innerWidth;
+          const sy = (-p.y * 0.5 + 0.5) * innerHeight;
+          const d = Math.hypot(sx - x, sy - y);
+          if (d < radiusPx && d < bestDist) { best = s; bestDist = d; }
+        });
+        return best;
+      };
+
+      let down = null;
+      const canvasEl = renderer.domElement;
+      canvasEl.addEventListener("pointerdown", (e) => {
+        if (!e.isPrimary) { down = null; return; }   // second finger = pinch
+        down = { x: e.clientX, y: e.clientY, t: performance.now() };
+        hintEl.classList.add("hidden");
+      });
+      canvasEl.addEventListener("pointerup", (e) => {
+        if (!down || !e.isPrimary) return;
+        const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
+        const quick = e.pointerType === "mouse" || performance.now() - down.t < 600;
+        down = null;
+        if (moved > 10 || !quick) return;            // ignore drags
+        const hit = pickHotspot(e.clientX, e.clientY);
+        if (hit) openLightbox(hit.userData);
+      });
+      setTimeout(() => hintEl.classList.add("hidden"), 6000);
+
+      /* ---------- options panel ---------- */
+      const $ = (id) => document.getElementById(id);
+      const optPanel = $("opt-panel");
+      $("opt-btn").addEventListener("click", () => optPanel.classList.toggle("open"));
+      renderer.domElement.addEventListener("pointerdown", () => optPanel.classList.remove("open"));
+
+      const sizeInput = $("opt-size"), speedInput = $("opt-speed");
+      sizeInput.value = baseH;
+      speedInput.value = controls.autoRotateSpeed;
+      $("opt-size-val").textContent = baseH.toFixed(2);
+      $("opt-speed-val").textContent = controls.autoRotateSpeed.toFixed(1);
+
+      sizeInput.addEventListener("input", () => {
+        baseH = parseFloat(sizeInput.value);
+        $("opt-size-val").textContent = baseH.toFixed(2);
+      });
+      speedInput.addEventListener("input", () => {
+        controls.autoRotateSpeed = parseFloat(speedInput.value);
+        $("opt-speed-val").textContent = controls.autoRotateSpeed.toFixed(1);
+      });
+      $("opt-rotate").addEventListener("change", (e) => { settings.autoRotate = e.target.checked; });
+      $("opt-float").addEventListener("change", (e) => { settings.float = e.target.checked; });
+      $("opt-hover").addEventListener("change", (e) => {
+        settings.hoverCard = e.target.checked;
+        if (!settings.hoverCard) popup.classList.remove("visible");
+      });
+      $("opt-images").addEventListener("change", (e) => {
+        hotspots.forEach((s) => { s.visible = e.target.checked; s.userData.glow.visible = e.target.checked && $("opt-glow").checked; });
+        if (!e.target.checked) { hovered = null; hidePopup(); }
+      });
+      $("opt-glow").addEventListener("change", (e) => {
+        hotspots.forEach((s) => { s.userData.glow.visible = e.target.checked && s.visible; });
+      });
+
+      const clock = new THREE.Timer();
+      clock.connect(document);
+      let t = 0;
+      let perfSum = 0, perfN = 0, perfWarm = 90;
+      
+      renderer.setAnimationLoop(() => {
+        clock.update();
+        const rawDt = clock.getDelta();
+        const dt = Math.min(rawDt, 0.05);   // no big jumps after tab switches / hitches
+
+        // adaptive resolution: if the average frame is slow, shrink the pixel ratio a bit
+        if (perfWarm > 0) { perfWarm--; }
+        else {
+          perfSum += rawDt; perfN++;
+          if (perfN >= 40) {
+            if (perfSum / perfN > 0.025 && pixelRatio > 0.8) {
+              pixelRatio = Math.max(0.8, pixelRatio - 0.2);
+              renderer.setPixelRatio(pixelRatio);
+              renderer.setSize(innerWidth, innerHeight);
+              perfWarm = 40;
+            }
+            perfSum = 0; perfN = 0;
+          }
+        }
+        t += dt;
+        gu.time.value = t;
+        gu.timeDelta.value = dt;
+
+        // hover detection (mouse only; touch never sets the mouse vector)
+        raycaster.setFromCamera(mouse, camera);
+        const hit = raycaster.intersectObjects(hotspots.filter((s) => s.visible))[0];
+        const current = hit ? hit.object : null;
+        if (current !== hovered) {
+          hovered = current;
+          if (hovered) showPopup(hovered.userData); else hidePopup();
+        }
+
+        // float gently, grow when hovered
+        hotspots.forEach((s) => {
+          const u = s.userData;
+          const y = u.baseY + (settings.float ? Math.sin(t * 0.6 + u.phase) * 0.08 : 0);
+          s.position.y = y;
+          u.glow.position.y = y;
+          const target = s === hovered ? baseH * HOVER_RATIO : baseH;
+          const h = s.scale.y + (target - s.scale.y) * 0.15;
+          s.scale.set(h * u.aspect, h, 1);
+          u.glow.scale.set(h * 2.5, h * 2.5, 1);
+        });
+
+        controls.autoRotate = settings.autoRotate && !hovered && !lightboxOpen;
+        controls.update();
+        renderer.render(scene, camera);
+      });
+    </script>
+      <audio id="bg-music" src="We_Dont_Talk_Anymore__Instrumental_.mp3" loop preload="auto"></audio>
+    <script>
+      (function () {
+        var a = document.getElementById('bg-music');
+        if (!a) return;
+        var embedded = /[?&]embed=1/.test(location.search);
+        try { embedded = embedded || window.self !== window.top; } catch (e) { embedded = true; }
+        if (embedded) { a.pause(); a.removeAttribute('src'); a.remove(); return; } // parent page owns the music
+        a.loop = true;
+        a.addEventListener('loadedmetadata', function () {
+          try {
+            var t = parseFloat(sessionStorage.getItem('bgMusicTime'));
+            if (isFinite(t) && t > 0 && t < a.duration) a.currentTime = t;
+          } catch (e) {}
+        });
+        var events = ['pointerdown', 'touchstart', 'keydown', 'click'];
+        function removeListeners() {
+          events.forEach(function (e) { window.removeEventListener(e, unlock, true); });
+        }
+        function unlock() {
+          var p = a.play();
+          if (p && p.then) p.then(removeListeners).catch(function () {});
+          else removeListeners();
+        }
+        var first = a.play();
+        if (first && first.catch) {
+          first.catch(function () {
+            events.forEach(function (e) { window.addEventListener(e, unlock, true); });
+          });
+        }
+      })();
+    </script>
+</body>
+</html>
